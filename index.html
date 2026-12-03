@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPA × NIEEES | Student Access Card Generator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; min-height: 100vh; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; }
+
+    .container { width: 100%; max-width: 500px; background: #1e293b; padding: 28px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    h1 { font-size: 1.35rem; margin-bottom: 6px; color: #facc15; text-align: center; }
+    p.sub { font-size: 0.9rem; color: #cbd5e1; text-align: center; margin-bottom: 20px; }
+
+    label { display: block; font-size: 0.85rem; margin-bottom: 6px; color: #e2e8f0; font-weight: 600; }
+    input, select { width: 100%; padding: 11px 12px; margin-bottom: 16px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 0.95rem; }
+    button { width: 100%; padding: 13px; border: none; border-radius: 8px; background: #0056b3; color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+    button:hover { background: #004494; }
+    button:disabled { background: #475569; cursor: not-allowed; }
+
+    .status { margin-top: 14px; font-size: 0.9rem; text-align: center; padding: 10px; border-radius: 8px; display: none; }
+    .status.info { display: block; background: #1e3a8a; color: #bfdbfe; }
+    .status.error { display: block; background: #7f1d1d; color: #fecaca; }
+
+    /* Card Preview Wrapper */
+    #preview-section { display: none; width: 100%; max-width: 900px; margin-top: 30px; text-align: center; }
+    .scroll-box { width: 100%; overflow-x: auto; padding: 10px 0; display: flex; justify-content: center; }
+    .download-btn { max-width: 320px; margin: 18px auto 0; background: #eab308; color: #0f172a; }
+    .download-btn:hover { background: #ca8a04; }
+
+    /* Fixed CR80 Ratio ID Card (856x540px) for crisp print exports */
+    #id-card {
+      width: 856px;
+      height: 540px;
+      min-width: 856px;
+      background: #ffffff;
+      border-radius: 20px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      color: #111827;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+      text-align: left;
+    }
+
+    /* Top Diagonal Header */
+    .card-header {
+      height: 145px;
+      display: flex;
+      position: relative;
+      background: #ffffff;
+    }
+    .header-left {
+      width: 53%;
+      background: linear-gradient(135deg, #0047ab 0%, #0066cc 100%);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      padding: 18px 24px;
+      gap: 16px;
+      clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%);
+      z-index: 2;
+    }
+    .header-left img { height: 86px; width: auto; object-fit: contain; }
+    .gpa-title { font-size: 29px; font-weight: 800; line-height: 1.15; }
+
+    .header-right {
+      width: 47%;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 14px 28px 14px 0;
+      gap: 14px;
+    }
+    .nieees-text { text-align: right; }
+    .nieees-acronym { font-size: 38px; font-weight: 900; color: #0b2d6b; letter-spacing: 1px; line-height: 1; }
+    .nieees-full { font-size: 11px; font-weight: 700; color: #1e293b; margin-top: 4px; max-width: 195px; line-height: 1.25; }
+    .header-right img { height: 86px; width: auto; object-fit: contain; }
+
+    /* Gold Banner */
+    .gold-banner {
+      height: 54px;
+      background: linear-gradient(90deg, #d99b00 0%, #f5c518 50%, #d99b00 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      font-weight: 900;
+      color: #0b2545;
+      letter-spacing: 0.5px;
+    }
+
+    /* Card Body */
+    .card-body {
+      flex: 1;
+      padding: 24px 36px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      background: linear-gradient(135deg, #ffffff 65%, #fef9e7 100%);
+    }
+    .details { flex: 1; padding-right: 20px; }
+    .detail-row { font-size: 20px; font-weight: 800; margin-bottom: 13px; color: #0f172a; line-height: 1.25; }
+    .detail-row span { color: #0047ab; }
+
+    .barcode-wrap { margin-top: 10px; }
+    #barcode { height: 58px; }
+
+    .qr-box {
+      width: 176px;
+      background: #0056b3;
+      padding: 10px 10px 8px;
+      border-radius: 10px;
+      text-align: center;
+      margin-top: 22px;
+    }
+    #qrcode {
+      background: #ffffff;
+      padding: 8px;
+      border-radius: 6px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .qr-label { color: #ffffff; font-size: 13px; font-weight: 800; margin-top: 7px; letter-spacing: 0.6px; }
+
+    /* Footer */
+    .card-footer {
+      height: 46px;
+      background: #0056b3;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>GPA × NIEEES Access Card</h1>
+    <p class="sub">Enter your details to generate your official EEE tutorial card.</p>
+
+    <form id="cardForm">
+      <label for="fullName">Full Name (Surname First)</label>
+      <input type="text" id="fullName" placeholder="e.g. ABIDEEN YAKUB OPEYEMI" required />
+
+      <label for="level">Level</label>
+      <select id="level" required>
+        <option value="">-- Select Level --</option>
+        <option value="100 LEVEL">100 Level</option>
+        <option value="200 LEVEL">200 Level</option>
+        <option value="300 LEVEL">300 Level</option>
+        <option value="400 LEVEL">400 Level</option>
+        <option value="500 LEVEL">500 Level</option>
+      </select>
+
+      <label for="email">Email Address</label>
+      <input type="email" id="email" placeholder="you@example.com" required />
+
+      <label for="phone">WhatsApp Phone Number</label>
+      <input type="tel" id="phone" placeholder="08012345678" required />
+
+      <button type="submit" id="submitBtn">Generate My Card</button>
+      <div id="statusMsg" class="status"></div>
+    </form>
+  </div>
+
+  <div id="preview-section">
+    <div class="scroll-box">
+      <div id="id-card">
+        <div class="card-header">
+          <div class="header-left">
+            <img src="gpa-logo.jpg" alt="GPA Logo" onerror="this.style.display='none'" />
+            <div class="gpa-title">Genius Point<br>Academy (GPA)</div>
+          </div>
+          <div class="header-right">
+            <div class="nieees-text">
+              <div class="nieees-acronym">NIEEES</div>
+              <div class="nieees-full">Nigerian Institution of Electrical and Electronics Students, FUTA Chapter</div>
+            </div>
+            <img src="nieees-logo.jpg" alt="NIEEES Logo" onerror="this.style.display='none'" />
+          </div>
+        </div>
+
+        <div class="gold-banner">I am a NIEEESite</div>
+
+        <div class="card-body">
+          <div class="details">
+            <div class="detail-row">NAME: <span id="c-name"></span></div>
+            <div class="detail-row">DEPT: ELECTRICAL &amp; ELECTRONICS ENGINEERING (EEE)</div>
+            <div class="detail-row">LEVEL: <span id="c-level"></span></div>
+            <div class="detail-row">GPA NO: <span id="c-gpano"></span></div>
+            <div class="barcode-wrap">
+              <canvas id="barcode"></canvas>
+            </div>
+          </div>
+
+          <div class="qr-box">
+            <div id="qrcode"></div>
+            <div class="qr-label">SCAN TO VERIFY</div>
+          </div>
+        </div>
+
+        <div class="card-footer">CAMPUS TUTORIAL PROGRAM</div>
+      </div>
+    </div>
+
+    <button class="download-btn" id="downloadBtn">Download Print-Ready Card (PNG)</button>
+  </div>
+
+  <script>
+    // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw9ThPVcvwZGVZMtAdN52vY6u98lqtKk3jPgJ3mtxlcX2_0ik1JCGLBGlXDr8bz43Hs/exec";
+
+    const form = document.getElementById('cardForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const statusMsg = document.getElementById('statusMsg');
+    const previewSection = document.getElementById('preview-section');
+    let currentGpaNo = "";
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Generating...";
+      statusMsg.className = "status";
+
+      const payload = {
+        fullName: document.getElementById('fullName').value,
+        level: document.getElementById('level').value,
+        email: document.getElementById('email').value,
+        phone: document.getElementById('phone').value
+      };
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: 'POST',
+          body: JSON.stringify(payload) // text/plain avoids CORS preflight issues
+        });
+        const data = await res.json();
+
+        if (data.status !== 'success') {
+          throw new Error(data.message || 'Could not generate card.');
+        }
+
+        currentGpaNo = data.gpaNo;
+        renderCard(data.fullName, data.level, data.gpaNo);
+
+        statusMsg.className = "status info";
+        statusMsg.textContent = data.duplicate
+          ? `Welcome back! Retrieved your existing card (${data.gpaNo}).`
+          : `Card generated successfully! Your GPA Number is ${data.gpaNo}.`;
+
+        previewSection.style.display = 'block';
+        previewSection.scrollIntoView({ behavior: 'smooth' });
+      } catch (err) {
+        statusMsg.className = "status error";
+        statusMsg.textContent = "Error: " + err.message;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Generate My Card";
+      }
+    });
+
+    function renderCard(name, level, gpaNo) {
+      document.getElementById('c-name').textContent = name;
+      document.getElementById('c-level').textContent = level;
+      document.getElementById('c-gpano').textContent = gpaNo;
+
+      // Render Barcode
+      JsBarcode("#barcode", gpaNo, {
+        format: "CODE128",
+        width: 2.1,
+        height: 46,
+        displayValue: true,
+        fontSize: 13,
+        margin: 0,
+        background: "transparent"
+      });
+
+      // Render QR Code
+      const qrContainer = document.getElementById('qrcode');
+      qrContainer.innerHTML = "";
+      const qrPayload = `GPA x NIEEES VERIFIED\nID: ${gpaNo}\nNAME: ${name}\nLEVEL: ${level}\nDEPT: EEE`;
+      new QRCode(qrContainer, {
+        text: qrPayload,
+        width: 140,
+        height: 140,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    }
+
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      const card = document.getElementById('id-card');
+      html2canvas(card, { scale: 3, useCORS: true }).then((canvas) => {
+        const link = document.createElement('a');
+        link.download = `${currentGpaNo.replace(/\//g, '_')}_Card.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      });
+    });
+  </script>
+</body>
+</html>
