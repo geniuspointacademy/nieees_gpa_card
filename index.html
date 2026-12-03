@@ -97,18 +97,18 @@
     /* Card Body */
     .card-body {
       flex: 1;
-      padding: 24px 36px 14px;
+      padding: 20px 36px 12px;
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       background: linear-gradient(135deg, #ffffff 65%, #fef9e7 100%);
     }
     .details { flex: 1; padding-right: 20px; }
-    .detail-row { font-size: 20px; font-weight: 800; margin-bottom: 13px; color: #0f172a; line-height: 1.25; }
+    .detail-row { font-size: 19px; font-weight: 800; margin-bottom: 9px; color: #0f172a; line-height: 1.2; }
     .detail-row span { color: #0047ab; }
 
-    .barcode-wrap { margin-top: 10px; }
-    #barcode { height: 58px; }
+    .barcode-wrap { margin-top: 8px; }
+    #barcode { height: 54px; }
 
     .qr-box {
       width: 176px;
@@ -116,7 +116,7 @@
       padding: 10px 10px 8px;
       border-radius: 10px;
       text-align: center;
-      margin-top: 22px;
+      margin-top: 24px;
     }
     #qrcode {
       background: #ffffff;
@@ -178,7 +178,7 @@
       <div id="id-card">
         <div class="card-header">
           <div class="header-left">
-            <img src="gpa-logo.jpg" alt="GPA Logo" onerror="this.style.display='none'" />
+            <img src="gpa-logo.png" alt="GPA Logo" onerror="this.style.display='none'" />
             <div class="gpa-title">Genius Point<br>Academy (GPA)</div>
           </div>
           <div class="header-right">
@@ -186,7 +186,7 @@
               <div class="nieees-acronym">NIEEES</div>
               <div class="nieees-full">Nigerian Institution of Electrical and Electronics Students, FUTA Chapter</div>
             </div>
-            <img src="nieees-logo.jpg" alt="NIEEES Logo" onerror="this.style.display='none'" />
+            <img src="nieees-logo.png" alt="NIEEES Logo" onerror="this.style.display='none'" />
           </div>
         </div>
 
@@ -198,6 +198,7 @@
             <div class="detail-row">DEPT: ELECTRICAL &amp; ELECTRONICS ENGINEERING (EEE)</div>
             <div class="detail-row">LEVEL: <span id="c-level"></span></div>
             <div class="detail-row">GPA NO: <span id="c-gpano"></span></div>
+            <div class="detail-row">EXPIRY: <span>END OF 1ST SEMESTER (2026/2027)</span></div>
             <div class="barcode-wrap">
               <canvas id="barcode"></canvas>
             </div>
@@ -217,8 +218,8 @@
   </div>
 
   <script>
-    // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw9ThPVcvwZGVZMtAdN52vY6u98lqtKk3jPgJ3mtxlcX2_0ik1JCGLBGlXDr8bz43Hs/exec";
+";
 
     const form = document.getElementById('cardForm');
     const submitBtn = document.getElementById('submitBtn');
@@ -242,7 +243,7 @@
       try {
         const res = await fetch(SCRIPT_URL, {
           method: 'POST',
-          body: JSON.stringify(payload) // text/plain avoids CORS preflight issues
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
 
@@ -278,7 +279,7 @@
       JsBarcode("#barcode", gpaNo, {
         format: "CODE128",
         width: 2.1,
-        height: 46,
+        height: 42,
         displayValue: true,
         fontSize: 13,
         margin: 0,
@@ -288,7 +289,7 @@
       // Render QR Code
       const qrContainer = document.getElementById('qrcode');
       qrContainer.innerHTML = "";
-      const qrPayload = `GPA x NIEEES VERIFIED\nID: ${gpaNo}\nNAME: ${name}\nLEVEL: ${level}\nDEPT: EEE`;
+      const qrPayload = `GPA x NIEEES VERIFIED\nID: ${gpaNo}\nNAME: ${name}\nLEVEL: ${level}\nDEPT: EEE\nEXPIRY: END OF 1ST SEMESTER (2026/2027)`;
       new QRCode(qrContainer, {
         text: qrPayload,
         width: 140,
