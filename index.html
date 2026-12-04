@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GPA × NIEEES | Student Access Card Generator</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
@@ -16,7 +15,9 @@
     p.sub { font-size: 0.9rem; color: #cbd5e1; text-align: center; margin-bottom: 20px; }
 
     label { display: block; font-size: 0.85rem; margin-bottom: 6px; color: #e2e8f0; font-weight: 600; }
+    .hint { font-size: 0.78rem; color: #94a3b8; margin-top: -10px; margin-bottom: 16px; display: block; }
     input, select { width: 100%; padding: 11px 12px; margin-bottom: 16px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 0.95rem; }
+    input[type="file"] { padding: 9px; cursor: pointer; }
     button { width: 100%; padding: 13px; border: none; border-radius: 8px; background: #0056b3; color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; transition: background 0.2s; }
     button:hover { background: #004494; }
     button:disabled { background: #475569; cursor: not-allowed; }
@@ -110,7 +111,8 @@
     .barcode-wrap { margin-top: 8px; }
     #barcode { height: 54px; }
 
-    .qr-box {
+    /* Right Box (Student Passport) */
+    .media-box {
       width: 176px;
       background: #0056b3;
       padding: 10px 10px 8px;
@@ -118,15 +120,24 @@
       text-align: center;
       margin-top: 24px;
     }
-    #qrcode {
+    .media-inner {
       background: #ffffff;
-      padding: 8px;
+      padding: 6px;
       border-radius: 6px;
+      width: 156px;
+      height: 156px;
       display: flex;
       justify-content: center;
       align-items: center;
+      overflow: hidden;
     }
-    .qr-label { color: #ffffff; font-size: 13px; font-weight: 800; margin-top: 7px; letter-spacing: 0.6px; }
+    #passport-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 4px;
+    }
+    .media-label { color: #ffffff; font-size: 13px; font-weight: 800; margin-top: 7px; letter-spacing: 0.6px; }
 
     /* Footer */
     .card-footer {
@@ -168,6 +179,10 @@
       <label for="phone">WhatsApp Phone Number</label>
       <input type="tel" id="phone" placeholder="08012345678" required />
 
+      <label for="passport">Upload Your Picture (Required)</label>
+      <input type="file" id="passport" accept="image/*" required />
+      <span class="hint">Please upload a clear photo of your face so we can easily identify you at the venue.</span>
+
       <button type="submit" id="submitBtn">Generate My Card</button>
       <div id="statusMsg" class="status"></div>
     </form>
@@ -204,9 +219,11 @@
             </div>
           </div>
 
-          <div class="qr-box">
-            <div id="qrcode"></div>
-            <div class="qr-label">SCAN TO VERIFY</div>
+          <div class="media-box">
+            <div class="media-inner">
+              <img id="passport-img" alt="Student Passport" />
+            </div>
+            <div class="media-label">STUDENT PASSPORT</div>
           </div>
         </div>
 
@@ -226,11 +243,48 @@
     const previewSection = document.getElementById('preview-section');
     let currentGpaNo = "";
 
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            // Auto-crop to square (favoring top for faces) and resize to 450x450px
+            const size = 450;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = img.height > img.width ? (img.height - minSide) * 0.15 : 0;
+
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            resolve(canvas.toDataURL('image/jpeg', 0.9));
+          };
+          img.onerror = reject;
+          img.src = event.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       submitBtn.disabled = true;
       submitBtn.textContent = "Generating...";
       statusMsg.className = "status";
+
+      const passportFile = document.getElementById('passport').files[0];
+      if (!passportFile) {
+        statusMsg.className = "status error";
+        statusMsg.textContent = "Please upload your picture so we can easily identify you.";
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Generate My Card";
+        return;
+      }
 
       const payload = {
         fullName: document.getElementById('fullName').value,
@@ -250,8 +304,10 @@
           throw new Error(data.message || 'Could not generate card.');
         }
 
+        const passportDataUrl = await readFileAsDataURL(passportFile);
+
         currentGpaNo = data.gpaNo;
-        renderCard(data.fullName, data.level, data.gpaNo);
+        renderCard(data.fullName, data.level, data.gpaNo, passportDataUrl);
 
         statusMsg.className = "status info";
         statusMsg.textContent = data.duplicate
@@ -269,12 +325,12 @@
       }
     });
 
-    function renderCard(name, level, gpaNo) {
+    function renderCard(name, level, gpaNo, passportDataUrl) {
       document.getElementById('c-name').textContent = name;
       document.getElementById('c-level').textContent = level;
       document.getElementById('c-gpano').textContent = gpaNo;
+      document.getElementById('passport-img').src = passportDataUrl;
 
-      // Render Barcode
       JsBarcode("#barcode", gpaNo, {
         format: "CODE128",
         width: 2.1,
@@ -283,17 +339,6 @@
         fontSize: 13,
         margin: 0,
         background: "transparent"
-      });
-
-      // Render QR Code
-      const qrContainer = document.getElementById('qrcode');
-      qrContainer.innerHTML = "";
-      const qrPayload = `GPA x NIEEES VERIFIED\nID: ${gpaNo}\nNAME: ${name}\nLEVEL: ${level}\nDEPT: EEE\nEXPIRY: END OF 1ST SEMESTER (2026/2027)`;
-      new QRCode(qrContainer, {
-        text: qrPayload,
-        width: 140,
-        height: 140,
-        correctLevel: QRCode.CorrectLevel.M
       });
     }
 
